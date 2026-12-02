@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Ajuste do backup (28/11/2026): projeto do Supabase sempre ativo
+
+- O Supabase avisou por e-mail (Free plan) que o projeto seria pausado por pouca atividade. O backup de segunda e quinta não basta: a regra pede "algumas consultas por dia" na última semana.
+- `backup-drive/Codigo.gs`: nova função `manterAtivo`, uma consulta pequena e só de leitura (protegida pela chave de backup) a cada 6 horas. `instalarAgendamento` agora cria os 3 acionadores sem duplicar e sem trocar a chave.
+- Sem mudança no app, no banco ou nas funções. Testes: Apps Script 44 de 44 e manterAtivo 6 de 6.
+
 ## Versão 22 (11/11/2026): lista de compras e unidades padrão
 
 - **Lista de compras (IMP-008)**: na receita, **🛒 Lista de compras** põe os ingredientes na lista na porção escolhida (8 porções de uma receita de 4 = tudo em dobro). Pôr de novo pergunta e troca, sem duplicar. O ícone 🛒 no topo mostra quantos itens faltam.
