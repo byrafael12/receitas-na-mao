@@ -2,8 +2,9 @@
    Receitas na mão · Backup automático no Google Drive (Apps Script)
 
    O que faz, toda segunda e quinta entre 8h e 9h:
-     1. Chama a função backup_receitas do Supabase (só leitura). Isso
-        também conta como atividade e impede a pausa do projeto.
+     1. Chama a função backup_receitas do Supabase (só leitura). Conta
+        como atividade, mas 2 vezes por semana NÃO basta para evitar a
+        pausa do plano Free: quem faz isso é o manterAtivo (a cada 6 h).
      2. Grava backup-receitas-AAAA-MM-DD.json na pasta do Drive.
      3. Rodízio: guarda os 8 backups mais recentes e o primeiro de cada
         mês dos últimos 24 meses; o resto vai para a lixeira do Drive.
@@ -23,7 +24,8 @@
    Funções para rodar à mão (menu de seleção + botão Executar):
      configurarChave      1x: cria a chave e mostra o SQL do hash
      testarAgora          faz um backup e manda e-mail com o resultado
-     instalarAgendamento  1x: cria os acionadores de segunda e quinta
+     instalarAgendamento  1x: cria os acionadores de segunda e quinta e o
+                          "manterAtivo" a cada 6 horas (pode rodar de novo)
      montarRestauracaoComFotos  só se precisar restaurar: junta o backup
                           mais recente com as fotos da subpasta "fotos" em
                           arquivos que o app aceita (Ajustes > Restaurar),
@@ -357,13 +359,35 @@ function testarAgora() {
   }
 }
 
-/** Cria os acionadores de segunda e quinta, 8h a 9h. Pode rodar de novo
- *  sem duplicar: apaga os antigos antes. */
+/** Manter o projeto ativo (28/11/2026). O plano Free do Supabase pausa
+ *  projetos com pouca atividade no banco: "algumas consultas por dia"
+ *  na última semana. Só o backup de segunda e quinta não basta quando o
+ *  app fica dias sem uso. Esta função faz 1 consulta pequena e só de
+ *  leitura (lista de fotos, protegida pela chave de backup) a cada 6 horas.
+ *  Falha não manda e-mail (o backup seguinte avisa se algo estiver errado). */
+function manterAtivo() {
+  const c = props_();
+  const resposta = UrlFetchApp.fetch(c.url + '/rest/v1/rpc/backup_fotos', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { apikey: c.chavePublica },
+    payload: JSON.stringify({ chave: c.chaveBackup }),
+    muteHttpExceptions: true
+  });
+  Logger.log('manterAtivo: Supabase respondeu ' + resposta.getResponseCode());
+  return resposta.getResponseCode();
+}
+
+/** Cria os acionadores: backup de segunda e quinta (8h a 9h) e manterAtivo
+ *  a cada 6 horas. Pode rodar de novo sem duplicar: apaga os antigos antes.
+ *  Não mexe na chave de backup. */
 function instalarAgendamento() {
   for (const t of ScriptApp.getProjectTriggers()) {
-    if (t.getHandlerFunction() === 'backupAgendado') ScriptApp.deleteTrigger(t);
+    const f = t.getHandlerFunction();
+    if (f === 'backupAgendado' || f === 'manterAtivo') ScriptApp.deleteTrigger(t);
   }
   ScriptApp.newTrigger('backupAgendado').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
   ScriptApp.newTrigger('backupAgendado').timeBased().onWeekDay(ScriptApp.WeekDay.THURSDAY).atHour(8).create();
-  Logger.log('Acionadores: ' + ScriptApp.getProjectTriggers().length + ' (devem ser 2: segunda e quinta, 8h a 9h).');
+  ScriptApp.newTrigger('manterAtivo').timeBased().everyHours(6).create();
+  Logger.log('Acionadores: ' + ScriptApp.getProjectTriggers().length + ' (devem ser 3: segunda e quinta, 8h a 9h, e manterAtivo a cada 6 horas).');
 }
